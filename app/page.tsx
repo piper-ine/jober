@@ -1,7 +1,8 @@
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 
-    </div>
-  );
+export default async function Home() {
+  const user = await getCurrentUser();
+
+  redirect(user ? "/dashboard" : "/login");
 }
