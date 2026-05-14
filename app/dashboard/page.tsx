@@ -17,17 +17,23 @@ import {
   Plus,
   Save,
   Search,
+  Send,
   Trash2,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import {
+  createActivityAction,
   createApplicationAction,
+  createContactAction,
+  deleteActivityAction,
   deleteApplicationAction,
+  deleteContactAction,
   updateApplicationAction,
+  updateContactAction,
 } from "@/app/actions/applications";
-import { ApplicationStatus } from "@/app/generated/prisma/enums";
+import { ActivityType, ApplicationStatus } from "@/app/generated/prisma/enums";
 import { logoutAction } from "@/app/actions/auth";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -56,10 +62,10 @@ const pipeline = [
 ] as const;
 
 const navItems = [
-  { label: "Дашборд", icon: LayoutDashboard },
-  { label: "Отклики", icon: BriefcaseBusiness },
-  { label: "Контакты", icon: UsersRound },
-  { label: "Заметки", icon: NotebookPen },
+  { label: "Дашборд", href: "#dashboard", icon: LayoutDashboard },
+  { label: "Новый отклик", href: "#new-application", icon: Plus },
+  { label: "Отклики", href: "#applications", icon: BriefcaseBusiness },
+  { label: "Follow-up", href: "#follow-ups", icon: CalendarClock },
 ];
 
 const quickActions = [
@@ -69,11 +75,37 @@ const quickActions = [
   { label: "Записать заметку", icon: FilePenLine },
 ];
 
+const activityLabels = {
+  CREATED: "Создано",
+  STATUS_CHANGED: "Смена статуса",
+  NOTE: "Заметка",
+  EMAIL: "Email",
+  CALL: "Звонок",
+  INTERVIEW: "Интервью",
+  FOLLOW_UP: "Follow-up",
+} as const;
+
+const activityOptions = Object.values(ActivityType).map((value) => ({
+  value,
+  label: activityLabels[value],
+}));
+
 type ApplicationWithRelations = Awaited<
   ReturnType<typeof prisma.application.findMany>
 >[number] & {
-  contacts: { id: string }[];
-  activities: { message: string; createdAt: Date }[];
+  contacts: {
+    id: string;
+    name: string;
+    role: string | null;
+    email: string | null;
+    linkedInUrl: string | null;
+  }[];
+  activities: {
+    id: string;
+    type: ActivityType;
+    message: string;
+    createdAt: Date;
+  }[];
 };
 
 export default async function DashboardPage() {
@@ -90,7 +122,7 @@ export default async function DashboardPage() {
       contacts: true,
       activities: {
         orderBy: { createdAt: "desc" },
-        take: 1,
+        take: 8,
       },
     },
   });
@@ -115,7 +147,7 @@ export default async function DashboardPage() {
   }));
 
   return (
-    <main className="min-h-svh bg-[#f6f7f2] text-zinc-950">
+    <main className="min-h-svh scroll-smooth bg-[#f6f7f2] text-zinc-950" id="dashboard">
       <aside className="fixed inset-y-0 left-0 hidden w-20 border-r border-zinc-200 bg-white lg:flex lg:flex-col lg:items-center lg:py-6">
         <div className="grid size-10 place-items-center rounded-md bg-zinc-950 text-sm font-semibold text-white">
           J
@@ -125,19 +157,19 @@ export default async function DashboardPage() {
             const Icon = item.icon;
 
             return (
-              <button
+              <a
                 aria-label={item.label}
                 className={`grid size-10 place-items-center rounded-md transition ${
                   index === 0
                     ? "bg-zinc-950 text-white"
                     : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950"
                 }`}
+                href={item.href}
                 key={item.label}
                 title={item.label}
-                type="button"
               >
                 <Icon aria-hidden="true" size={18} strokeWidth={2.1} />
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -252,7 +284,10 @@ export default async function DashboardPage() {
               <ApplicationForm action={createApplicationAction} submit="Создать" />
             </section>
 
-            <section className="rounded-md border border-zinc-200 bg-white shadow-sm">
+            <section
+              className="rounded-md border border-zinc-200 bg-white shadow-sm"
+              id="applications"
+            >
               <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
                 <div>
                   <h2 className="text-lg font-semibold text-zinc-950">
@@ -306,7 +341,10 @@ export default async function DashboardPage() {
               </p>
             </section>
 
-            <section className="rounded-md border border-zinc-200 bg-white p-5 shadow-sm">
+            <section
+              className="rounded-md border border-zinc-200 bg-white p-5 shadow-sm"
+              id="follow-ups"
+            >
               <h2 className="text-lg font-semibold text-zinc-950">
                 Быстрые действия
               </h2>
@@ -455,6 +493,10 @@ function ApplicationCard({
             application={application}
             submit="Сохранить"
           />
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <ContactsPanel application={application} />
+            <ActivitiesPanel application={application} />
+          </div>
           <form action={deleteApplicationAction} className="mt-3">
             <input name="id" type="hidden" value={application.id} />
             <button
@@ -468,6 +510,195 @@ function ApplicationCard({
         </div>
       </details>
     </article>
+  );
+}
+
+function ContactsPanel({
+  application,
+}: {
+  application: ApplicationWithRelations;
+}) {
+  return (
+    <section className="rounded-md border border-zinc-200 bg-white p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <UsersRound aria-hidden="true" className="text-zinc-500" size={17} />
+        <h3 className="text-sm font-semibold text-zinc-950">Контакты</h3>
+      </div>
+
+      <form action={createContactAction} className="grid gap-2">
+        <input name="applicationId" type="hidden" value={application.id} />
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field icon={UserRound} label="Имя" name="name" required />
+          <Field icon={BriefcaseBusiness} label="Роль" name="role" />
+        </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field icon={Mail} label="Email" name="email" type="email" />
+          <Field icon={ExternalLink} label="LinkedIn" name="linkedInUrl" type="url" />
+        </div>
+        <button
+          className="inline-flex h-9 w-fit items-center gap-2 rounded-md bg-zinc-950 px-3 text-sm font-medium text-white transition hover:bg-zinc-800"
+          type="submit"
+        >
+          <Plus aria-hidden="true" size={15} />
+          Добавить контакт
+        </button>
+      </form>
+
+      <div className="mt-4 space-y-3">
+        {application.contacts.length > 0 ? (
+          application.contacts.map((contact) => (
+            <details
+              className="rounded-md border border-zinc-200 bg-zinc-50 p-3"
+              key={contact.id}
+            >
+              <summary className="cursor-pointer text-sm font-medium text-zinc-900 marker:text-zinc-400">
+                {contact.name}
+                {contact.role ? (
+                  <span className="font-normal text-zinc-500"> · {contact.role}</span>
+                ) : null}
+              </summary>
+              <form action={updateContactAction} className="mt-3 grid gap-2">
+                <input name="id" type="hidden" value={contact.id} />
+                <input name="applicationId" type="hidden" value={application.id} />
+                <div className="grid gap-2 md:grid-cols-2">
+                  <Field
+                    defaultValue={contact.name}
+                    icon={UserRound}
+                    label="Имя"
+                    name="name"
+                    required
+                  />
+                  <Field
+                    defaultValue={contact.role ?? undefined}
+                    icon={BriefcaseBusiness}
+                    label="Роль"
+                    name="role"
+                  />
+                </div>
+                <Field
+                  defaultValue={contact.email ?? undefined}
+                  icon={Mail}
+                  label="Email"
+                  name="email"
+                  type="email"
+                />
+                <Field
+                  defaultValue={contact.linkedInUrl ?? undefined}
+                  icon={ExternalLink}
+                  label="LinkedIn"
+                  name="linkedInUrl"
+                  type="url"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className="inline-flex h-9 items-center gap-2 rounded-md bg-zinc-950 px-3 text-sm font-medium text-white transition hover:bg-zinc-800"
+                    type="submit"
+                  >
+                    <Save aria-hidden="true" size={15} />
+                    Сохранить
+                  </button>
+                </div>
+              </form>
+              <form action={deleteContactAction} className="mt-2">
+                <input name="id" type="hidden" value={contact.id} />
+                <input name="applicationId" type="hidden" value={application.id} />
+                <button
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-red-200 bg-white px-3 text-sm font-medium text-red-700 transition hover:bg-red-50"
+                  type="submit"
+                >
+                  <Trash2 aria-hidden="true" size={15} />
+                  Удалить
+                </button>
+              </form>
+            </details>
+          ))
+        ) : (
+          <p className="text-sm text-zinc-500">Контактов пока нет.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ActivitiesPanel({
+  application,
+}: {
+  application: ApplicationWithRelations;
+}) {
+  return (
+    <section className="rounded-md border border-zinc-200 bg-white p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <NotebookPen aria-hidden="true" className="text-zinc-500" size={17} />
+        <h3 className="text-sm font-semibold text-zinc-950">Активности</h3>
+      </div>
+
+      <form action={createActivityAction} className="grid gap-2">
+        <input name="applicationId" type="hidden" value={application.id} />
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-zinc-800">Тип</span>
+          <select
+            className="h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-950 outline-none transition focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
+            defaultValue={ActivityType.NOTE}
+            name="type"
+          >
+            {activityOptions.map((type) => (
+              <option key={type.value} value={type.value}>
+                {type.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-zinc-800">Текст</span>
+          <textarea
+            className="min-h-20 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
+            name="message"
+            placeholder="Что произошло или что сделать дальше"
+            required
+          />
+        </label>
+        <button
+          className="inline-flex h-9 w-fit items-center gap-2 rounded-md bg-zinc-950 px-3 text-sm font-medium text-white transition hover:bg-zinc-800"
+          type="submit"
+        >
+          <Send aria-hidden="true" size={15} />
+          Записать
+        </button>
+      </form>
+
+      <div className="mt-4 space-y-3">
+        {application.activities.length > 0 ? (
+          application.activities.map((activity) => (
+            <div
+              className="rounded-md border border-zinc-200 bg-zinc-50 p-3"
+              key={activity.id}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-zinc-500">
+                    {activityLabels[activity.type]} · {formatDate(activity.createdAt)}
+                  </p>
+                  <p className="mt-1 text-sm text-zinc-800">{activity.message}</p>
+                </div>
+                <form action={deleteActivityAction}>
+                  <input name="id" type="hidden" value={activity.id} />
+                  <input name="applicationId" type="hidden" value={application.id} />
+                  <button
+                    aria-label="Удалить активность"
+                    className="grid size-8 shrink-0 place-items-center rounded-md border border-red-200 bg-white text-red-700 transition hover:bg-red-50"
+                    type="submit"
+                  >
+                    <Trash2 aria-hidden="true" size={14} />
+                  </button>
+                </form>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-zinc-500">История пока пустая.</p>
+        )}
+      </div>
+    </section>
   );
 }
 

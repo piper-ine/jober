@@ -1,36 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jober
+
+Jober is a lightweight job search tracker for keeping applications, contacts, notes, and follow-ups in one private workspace.
+
+The app helps you see where every vacancy stands: from wishlist and applied roles to interviews, offers, rejections, and archived opportunities.
+
+## Features
+
+- Email/password registration and login
+- Protected dashboard with user-specific data
+- CRUD for job applications
+- Application statuses and pipeline counters
+- Salary range, source, job URL, location, applied date, and follow-up date
+- Contacts for each application
+- Activity history: notes, emails, calls, interviews, follow-ups
+- Upcoming follow-up panel
+- Clean dashboard UI with `lucide-react` icons
+
+## Tech Stack
+
+- Next.js App Router
+- React
+- TypeScript
+- Tailwind CSS
+- Prisma
+- PostgreSQL
+- lucide-react
 
 ## Getting Started
 
-First, run the development server:
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create `.env` in the project root:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
+```
+
+Run Prisma migrations:
+
+```bash
+npx prisma migrate dev
+```
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+```bash
+npm run dev
+npm run build
+npm run start
+npm run lint
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Database Models
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `User` - account data and ownership
+- `Session` - secure login sessions
+- `Application` - tracked job applications
+- `Contact` - recruiters, hiring managers, and other contacts
+- `Activity` - notes and timeline events for each application
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project Structure
 
-## Deploy on Vercel
+```text
+app/
+  actions/          Server actions for auth and CRUD
+  components/       Shared UI components
+  dashboard/        Main authenticated workspace
+  login/            Login page
+  register/         Registration page
+lib/
+  auth.ts           Session helpers
+  password.ts       Password hashing and verification
+  prisma.ts         Prisma client
+  validation.ts     Form validation
+prisma/
+  schema.prisma     Database schema
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Statuses
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Applications can move through these statuses:
+
+- Wishlist
+- Applied
+- Interview
+- Offer
+- Rejected
+- Withdrawn
+- Archived
